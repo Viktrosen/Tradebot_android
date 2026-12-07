@@ -46,6 +46,8 @@ internal fun DashboardContent(
 ) {
     val colors = TradebotTheme.colors
     val running = state.botStatus?.running == true
+    val incompletePnl = state.totalPnl == null && (state.unknownPnlTradesCount ?: 0) > 0
+    val displayedPnl = state.totalPnl ?: state.knownRealizedPnl.takeIf { incompletePnl }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(TradebotDimens.screenPadding),
@@ -80,10 +82,10 @@ internal fun DashboardContent(
                 horizontalArrangement = Arrangement.spacedBy(TradebotDimens.compactGap),
             ) {
                 TradebotMetric(
-                    label = stringResource(R.string.dashboard_total_pnl),
-                    value = state.totalPnl.money(),
+                    label = stringResource(if (incompletePnl) R.string.dashboard_known_pnl else R.string.dashboard_total_pnl),
+                    value = displayedPnl.money(),
                     modifier = Modifier.weight(1f),
-                    color = pnlColor(state.totalPnl)
+                    color = pnlColor(displayedPnl)
                 )
                 TradebotMetric(
                     label = stringResource(R.string.dashboard_today),
@@ -95,6 +97,19 @@ internal fun DashboardContent(
                     label = stringResource(R.string.dashboard_win_rate),
                     value = formatPercent(state.winRate, digits = 1),
                     modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (incompletePnl) {
+            item {
+                Text(
+                    text = stringResource(
+                        R.string.dashboard_pnl_coverage,
+                        state.knownPnlTradesCount ?: 0,
+                        state.unknownPnlTradesCount ?: 0
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
                 )
             }
         }
@@ -401,11 +416,11 @@ private fun DashboardContentPreview() {
                                 BotStatus(
                                     running = true,
                                     currentStrategy = CurrentStrategy(
-                                        "auto",
-                                        "Автоматически",
-                                        "",
-                                        "auto",
-                                        StrategySettings()
+                                        id = "auto",
+                                        name = "Автоматически",
+                                        description = "",
+                                        type = "auto",
+                                        settings = StrategySettings()
                                     ),
                                     activeInstruments = List(6) { "preview-$it" }
                                 ),
@@ -436,5 +451,30 @@ private fun DashboardContentPreview() {
                 )
             }
         }
+    }
+}
+
+@Preview(
+    name = "Dashboard · incomplete P&L",
+    showBackground = true,
+    widthDp = 412
+)
+@Composable
+private fun DashboardIncompletePnlPreview() {
+    TradebotTheme {
+        DashboardContent(
+            state = UiState(
+                knownRealizedPnl = -32.84,
+                knownPnlTradesCount = 23,
+                unknownPnlTradesCount = 8
+            ),
+            onStartBot = {},
+            onStopBot = {},
+            onNavigateToStrategy = {},
+            onNavigateToRisk = {},
+            onNavigateToPositions = {},
+            onNavigateToInstruments = {},
+            onShowAllPositions = {}
+        )
     }
 }

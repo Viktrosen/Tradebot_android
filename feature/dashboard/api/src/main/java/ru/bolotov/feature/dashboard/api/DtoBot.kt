@@ -86,7 +86,8 @@ interface DtoBot {
         val closedTradesCount: Int,
         val availableCash: Double = 0.0,
         val knownPnlTradesCount: Int? = null,
-        val unknownPnlTradesCount: Int? = null
+        val unknownPnlTradesCount: Int? = null,
+        val knownRealizedPnl: Double? = null
     )
 
     @Serializable

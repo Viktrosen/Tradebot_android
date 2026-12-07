@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="dashboard_known_pnl">Учтённый P&amp;L</string>
+    <string name="dashboard_pnl_coverage">P&amp;L известен для %1$d сделок. Не учтено: %2$d. Полный итог пока неизвестен.</string>
     <string name="risk_settings_title">Настройки риска</string>
     <string name="risk_position_size">Доля капитала на позицию: %1$d%%</string>
     <string name="risk_stop_loss">Стоп-лосс: %1$d%%</string>

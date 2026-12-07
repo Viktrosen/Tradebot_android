@@ -42,6 +42,23 @@ import ru.bolotov.feature.risk.domain.model.RiskConfigData
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
     @Test
+    fun `partial executor subtotal and coverage reach state without fabricating a full total`() = runTest(dispatcher) {
+        dashboard.snapshot = dashboard.snapshot.copy(
+            metrics = dashboard.snapshot.metrics.copy(
+                realizedPnl = null,
+                knownRealizedPnl = 8.0,
+                knownPnlTradesCount = 2,
+                unknownPnlTradesCount = 1
+            )
+        )
+        val state = loadedModel().container.stateFlow.value
+        assertNull(state.totalPnl)
+        assertEquals(8.0, state.knownRealizedPnl)
+        assertEquals(2, state.knownPnlTradesCount)
+        assertEquals(1, state.unknownPnlTradesCount)
+    }
+
+    @Test
     fun `unknown executor metrics are not replaced with zeros by the view model`() = runTest(dispatcher) {
         dashboard.snapshot = dashboard.snapshot.copy(metrics = dashboard.snapshot.metrics.copy(
             realizedPnl = null,

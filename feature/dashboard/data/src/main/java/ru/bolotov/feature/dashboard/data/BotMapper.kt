@@ -70,7 +70,8 @@ fun DtoBot.DashboardResponse.toDomain(): Dashboard = Dashboard(
         closedTradesCount = metrics.closedTradesCount,
         availableCash = metrics.availableCash,
         knownPnlTradesCount = metrics.knownPnlTradesCount,
-        unknownPnlTradesCount = metrics.unknownPnlTradesCount
+        unknownPnlTradesCount = metrics.unknownPnlTradesCount,
+        knownRealizedPnl = metrics.knownRealizedPnl
     )
 )
 

@@ -107,6 +107,9 @@ internal class DashboardViewModel @Inject constructor(
                     marketRegime = botStatus.marketRegime?.let { MarketRegime.valueOf(it) },  // НОВОЕ
                     positions = dashboard.openPositions,
                     totalPnl = dashboard.metrics.realizedPnl,
+                    knownRealizedPnl = dashboard.metrics.knownRealizedPnl,
+                    knownPnlTradesCount = dashboard.metrics.knownPnlTradesCount,
+                    unknownPnlTradesCount = dashboard.metrics.unknownPnlTradesCount,
                     dailyPnl = dashboard.metrics.dailyPnl,
                     availableCash = dashboard.metrics.availableCash,
                     winRate = dashboard.metrics.winRate,

@@ -35,5 +35,6 @@ data class DashboardMetrics(
     val closedTradesCount: Int,
     val availableCash: Double,
     val knownPnlTradesCount: Int? = null,
-    val unknownPnlTradesCount: Int? = null
+    val unknownPnlTradesCount: Int? = null,
+    val knownRealizedPnl: Double? = null
 )

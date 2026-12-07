@@ -6,6 +6,16 @@ import org.junit.Test
 
 class FinancialDecodeTest {
     @Test
+    fun `known subtotal does not replace unknown complete result`() {
+        val metrics = Json.decodeFromString<DtoBot.DashboardMetrics>(
+            """{"realizedPnl":null,"knownRealizedPnl":8.0,"closedTradesCount":3,"knownPnlTradesCount":2,"unknownPnlTradesCount":1}"""
+        )
+        assertNull(metrics.realizedPnl)
+        assertEquals(8.0, metrics.knownRealizedPnl)
+        assertEquals(1, metrics.unknownPnlTradesCount)
+    }
+
+    @Test
     fun `nullable metrics retain unknown and denominator from executor`() {
         val metrics = Json.decodeFromString<DtoBot.DashboardMetrics>(
             """{"realizedPnl":null,"dailyPnl":null,"winRate":null,"closedTradesCount":1,"knownPnlTradesCount":0,"unknownPnlTradesCount":1}"""

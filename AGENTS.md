@@ -190,6 +190,8 @@ until the initial preference is ready; never key navigation by the palette.
 
 Preserve nullable financial values through every feature layer; UI-kit renders
 unknown as «—». Closed-position totals must not count unknown P&L as zero.
+Dashboard may display executor `knownRealizedPnl` only as an explicitly labelled
+partial subtotal with coverage; preserve nullable complete `realizedPnl` separately.
 Consume executor win-rate coverage without recalculating its denominator; see README.
 
 Details are keyed by positionId, never the instrument's latest trade. The executor
