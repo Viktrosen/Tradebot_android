@@ -31,10 +31,15 @@ assembleDebug:
   interruptible: true
   stage: build
   script:
-    script:
+    # 1. Восстановить google-services.json (из переменной Base64)
+    - echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+
+    # 2. Восстановить secrets.properties (из текстовой переменной)
     - echo "$SECRETS_PROPERTIES" > app/secrets.properties
-    - echo "Размер файла:"; wc -c app/secrets.properties
-    - echo "Содержит ли ключ MAPKIT_API_KEY:"; grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "НЕ НАЙДЕН"
+      - echo "Размер файла:"; wc -c app/secrets.properties
+      - echo "Содержит ли ключ MAPKIT_API_KEY:"; grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "НЕ НАЙДЕН"
+
+    # 3. Выполнить сборку
     - ./gradlew assembleDebug
   artifacts:
     paths:
