@@ -51,7 +51,7 @@ before_script:
   - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
   - glab securefile download --all --output-dir app/config/
 
-  - echo "=== [Подготовка] Выбран вариант: $VARIANT ==="
+  - echo "=== [Подготовка] Выбран вариант = $VARIANT ==="
   - echo "=== [Подготовка] Окружение готово ==="
 
 lint:
