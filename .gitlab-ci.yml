@@ -31,9 +31,14 @@ assembleDebug:
   interruptible: true
   stage: build
   script:
-    - echo "=== [Сборка] Собираем Debug APK (assembleDebug) ==="
+    # 1. Восстановить google-services.json (из переменной Base64)
+    - echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+    
+    # 2. Восстановить secrets.properties (из текстовой переменной)
+    - echo "$SECRETS_PROPERTIES" > secrets.properties
+    
+    # 3. Выполнить сборку
     - ./gradlew assembleDebug
-    - echo "=== [Сборка] Debug APK успешно собран ==="
   artifacts:
     paths:
       - app/build/outputs/
