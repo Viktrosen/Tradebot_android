@@ -6,6 +6,7 @@ image: fabernovel/android:api-33-v1.7.0
 
 stages:
   - build
+  - test
   - deploy
 
 # Кеш Gradle: wrapper + зависимости. Ключ — по ветке, чтобы кеш переиспользовался.
@@ -44,7 +45,7 @@ before_script:
 # --- Стадия build: три независимые задачи, выполняются параллельно ---
 
 lintDevDebug:
-  stage: build
+  stage: test
   interruptible: true
   script:
     - echo "=== [Lint] Запускаем статический анализ кода (lintDevDebug) ==="
@@ -57,7 +58,7 @@ lintDevDebug:
     when: always
 
 testDevDebugUnitTest:
-  stage: build
+  stage: test
   interruptible: true
   script:
     - echo "=== [Тесты] Запускаем unit-тесты (testDevDebugUnitTest) ==="
