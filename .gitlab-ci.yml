@@ -36,8 +36,30 @@ before_script:
   - wc -c app/secrets.properties
   - echo "Содержит ли ключ MAPKIT_API_KEY:"
   - grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "НЕ НАЙДЕН"
+  - echo "Дамп secrets.properties (значения замаскированы):"
+  - sed 's/=.*/=***/' app/secrets.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
+  - echo "Первые 16 байт (hex):"
+  - head -c 16 app/secrets.properties | od -An -tx1
 
-  # 5. Диагностика Secure Files (только имена, без значений)
+  # 5. Проверка чтения secrets.properties через Java Properties (как это делает плагин)
+  - echo "=== [Подготовка] Проверка чтения secrets.properties через Java Properties ==="
+  - |
+    cat > /tmp/CheckSecrets.java <<'EOF'
+    import java.io.FileInputStream;
+    import java.util.Properties;
+    public class CheckSecrets {
+        public static void main(String[] args) throws Exception {
+            Properties p = new Properties();
+            p.load(new FileInputStream("app/secrets.properties"));
+            System.out.println("MAPKIT_API_KEY = " + (p.getProperty("MAPKIT_API_KEY") == null ? "NULL" : "OK"));
+            System.out.println("Все ключи: " + p.stringPropertyNames());
+        }
+    }
+    EOF
+  - javac /tmp/CheckSecrets.java
+  - java -cp /tmp CheckSecrets
+
+  # 6. Диагностика Secure Files (только имена, без значений)
   - echo "=== [Подготовка] Диагностика Secure Files ==="
   - echo "Файлы в app/config/:"
   - ls -l app/config/ || echo "ПАПКА ПУСТА"
@@ -46,14 +68,8 @@ before_script:
   - echo "Строки keystore.properties без значений:"
   - sed 's/=.*/=***/' app/config/keystore.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
 
-  # 6. Проверка BOM и реального чтения через Java Properties
-  - echo "=== [Подготовка] Проверка BOM в keystore.properties ==="
-  - echo "Первые 16 байт (hex):"
-  - head -c 16 app/config/keystore.properties | od -An -tx1
-  - echo "Если вывод начинается с 'ef bb bf' — в файле есть BOM (UTF-8 with BOM)."
-  - echo "BOM ломает имя первого ключа, и getProperty() возвращает null."
-
-  - echo "=== [Подготовка] Проверка чтения через Java Properties ==="
+  # 7. Проверка чтения keystore.properties через Java Properties
+  - echo "=== [Подготовка] Проверка чтения keystore.properties через Java Properties ==="
   - |
     cat > /tmp/CheckProperties.java <<'EOF'
     import java.io.FileInputStream;
