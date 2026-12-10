@@ -1,6 +1,6 @@
 # Android CI/CD pipeline для GitLab
 # Стадии: build (lint, test, assemble параллельно) → deploy (публикация, когда добавите)
-# Кеш Gradle ускоряет повторные сборки.
+# FLAVOR и BUILD_TYPE выбираются из выпадающего списка при ручном запуске.
 
 image: fabernovel/android:api-33-v1.7.0
 
@@ -8,6 +8,21 @@ stages:
   - test
   - build
   - deploy
+
+# Переменные с выпадающими списками (появятся при ручном запуске Pipeline)
+variables:
+  FLAVOR:
+    value: "dev"
+    options:
+      - "dev"
+      - "production"
+    description: "Выберите flavor для сборки"
+  BUILD_TYPE:
+    value: "debug"
+    options:
+      - "debug"
+      - "release"
+    description: "Выберите тип сборки"
 
 # Кеш Gradle: wrapper + зависимости. Ключ — по ветке, чтобы кеш переиспользовался.
 cache:
@@ -40,29 +55,32 @@ before_script:
   - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
   - glab securefile download --all --output-dir app/config/
 
+  # 4. Капитализация переменных для имён Gradle-задач (dev → Dev, debug → Debug)
+  - FLAVOR_CAP="$(echo ${FLAVOR} | sed 's/./\U&/')"
+  - BUILD_TYPE_CAP="$(echo ${BUILD_TYPE} | sed 's/./\U&/')"
+  - echo "Выбран flavor: $FLAVOR (${FLAVOR_CAP}), build type: $BUILD_TYPE (${BUILD_TYPE_CAP})"
+
   - echo "=== [Подготовка] Окружение готово ==="
 
-# --- Стадия build: три независимые задачи, выполняются параллельно ---
-
-lintDevDebug:
+lint:
   stage: test
   interruptible: true
   script:
-    - echo "=== [Lint] Запускаем статический анализ кода (lintDevDebug) ==="
-    - ./gradlew -Pci --console=plain :app:lintDevDebug -PbuildDir=lint
+    - echo "=== [Lint] Запускаем статический анализ (lint${FLAVOR_CAP}${BUILD_TYPE_CAP}) ==="
+    - ./gradlew -Pci --console=plain :app:lint${FLAVOR_CAP}${BUILD_TYPE_CAP} -PbuildDir=lint
     - echo "=== [Lint] Анализ завершён ==="
   artifacts:
     paths:
-      - app/build/reports/lint-results-devDebug.html
+      - app/build/reports/lint-results-${FLAVOR}${BUILD_TYPE_CAP}.html
     expose_as: "lint-report"
     when: always
 
-testDevDebugUnitTest:
+test:
   stage: test
   interruptible: true
   script:
-    - echo "=== [Тесты] Запускаем unit-тесты (testDevDebugUnitTest) ==="
-    - ./gradlew -Pci --console=plain :app:testDevDebugUnitTest
+    - echo "=== [Тесты] Запускаем unit-тесты (test${FLAVOR_CAP}${BUILD_TYPE_CAP}UnitTest) ==="
+    - ./gradlew -Pci --console=plain :app:test${FLAVOR_CAP}${BUILD_TYPE_CAP}UnitTest
     - echo "=== [Тесты] Все тесты пройдены успешно ==="
   artifacts:
     when: always
@@ -70,14 +88,13 @@ testDevDebugUnitTest:
       - app/build/reports/tests/
     expire_in: 1 week
 
-assembleDebug:
+assemble:
   stage: build
-  needs: [lintDevDebug, testDevDebugUnitTest]
   interruptible: true
   script:
-    - echo "=== [Сборка] Собираем Debug APK (assembleDebug) ==="
-    - ./gradlew assembleDebug
-    - echo "=== [Сборка] Debug APK успешно собран ==="
+    - echo "=== [Сборка] Собираем ${FLAVOR_CAP}${BUILD_TYPE_CAP} ==="
+    - ./gradlew assemble${FLAVOR_CAP}${BUILD_TYPE_CAP}
+    - echo "=== [Сборка] ${FLAVOR_CAP}${BUILD_TYPE_CAP} успешно собран ==="
   artifacts:
     paths:
       - app/build/outputs/
@@ -88,10 +105,10 @@ assembleDebug:
 #
 # deployToPlay:
 #   stage: deploy
-#   needs: [lintDevDebug, testDevDebugUnitTest, assembleDebug]
+#   needs: [lint, test, assemble]
 #   script:
 #     - echo "=== [Deploy] Публикация в Google Play ==="
-#     - ./gradlew bundleRelease
+#     - ./gradlew bundle${FLAVOR_CAP}${BUILD_TYPE_CAP}
 #     # ... fastlane supply или встроенная интеграция GitLab ...
 #   rules:
 #     - if: $CI_COMMIT_BRANCH == "master"
