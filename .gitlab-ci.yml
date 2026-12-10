@@ -5,8 +5,8 @@
 image: fabernovel/android:api-33-v1.7.0
 
 stages:
-  - build
   - test
+  - build
   - deploy
 
 # Кеш Gradle: wrapper + зависимости. Ключ — по ветке, чтобы кеш переиспользовался.
