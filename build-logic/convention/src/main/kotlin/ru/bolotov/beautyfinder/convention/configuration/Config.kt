@@ -5,7 +5,7 @@ object Config {
     const val NAMESPACE_PREFIX = "ru.bolotov."
     const val APPLICATION_ID = "ru.bolotov.beautyfinder"
 
-    const val FILE_NAME = "beautyfinder"
+    const val FILE_NAME = "Tradebot"
 
     const val MIN_SDK = 28
     const val COMPILE_SDK = 36

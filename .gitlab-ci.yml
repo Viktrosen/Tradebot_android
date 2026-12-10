@@ -1,5 +1,5 @@
 # Android CI/CD pipeline для GitLab
-# Стадии: test (lint, test параллельно) → build (assemble) → deploy (публикация, когда добавите)
+# Стадии: test (lint, test параллельно) → build (assemble) → deploy (публикация, вручную)
 # VARIANT выбирается из выпадающего списка при ручном запуске.
 
 image: fabernovel/android:api-33-v1.7.0
@@ -9,7 +9,6 @@ stages:
   - build
   - deploy
 
-# Переменная с выпадающим списком (появится при ручном запуске Pipeline)
 variables:
   VARIANT:
     value: "DevDebug"
@@ -20,7 +19,6 @@ variables:
       - "ProductionRelease"
     description: "Выберите вариант сборки (Flavor + BuildType)"
 
-# Кеш Gradle: wrapper + зависимости. Ключ — по ветке, чтобы кеш переиспользовался.
 cache:
   key: "$CI_COMMIT_REF_SLUG"
   paths:
@@ -31,18 +29,14 @@ cache:
 
 before_script:
   - echo "=== [Подготовка] Начинаем настройку окружения ==="
-  - echo "=== [Подготовка] Даём права на выполнение gradlew ==="
   - chmod +x ./gradlew
 
-  # 1. Восстановить google-services.json (из переменной Base64)
   - echo "=== [Подготовка] Восстанавливаем google-services.json ==="
   - echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
 
-  # 2. Восстановить secrets.properties (переменная типа File — копируем файл)
   - echo "=== [Подготовка] Восстанавливаем secrets.properties ==="
   - cp "$SECRETS_PROPERTIES" app/secrets.properties
 
-  # 3. Скачать Secure Files (keystore.properties и beautyfinder.keystore) в app/config/
   - echo "=== [Подготовка] Скачиваем Secure Files в app/config/ ==="
   - mkdir -p app/config
   - apt update -y && apt install -y wget
@@ -51,6 +45,9 @@ before_script:
   - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
   - glab securefile download --all --output-dir app/config/
 
+  - echo "=== [Подготовка] Определяем версию приложения из Gradle ==="
+  - APP_VERSION=$(./gradlew -q :app:printVersionName)
+  - echo "Версия приложения = $APP_VERSION"
   - echo "=== [Подготовка] Выбран вариант = $VARIANT ==="
   - echo "=== [Подготовка] Окружение готово ==="
 
@@ -82,24 +79,72 @@ test:
 assemble:
   stage: build
   interruptible: true
+  rules:
+    # Только ручной запуск (Web UI) и только при наличии тега
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
+      when: manual
+    - when: never
   script:
-    - echo "=== [Сборка] Собираем ${VARIANT} ==="
+    - echo "=== [Сборка] Собираем APK (assemble${VARIANT}) ==="
     - ./gradlew assemble${VARIANT}
-    - echo "=== [Сборка] ${VARIANT} успешно собран ==="
+    - echo "=== [Сборка] Собираем AAB (bundle${VARIANT}) ==="
+    - ./gradlew bundle${VARIANT}
+    - echo "=== [Сборка] ${VARIANT} успешно собран (APK + AAB) ==="
   artifacts:
     paths:
       - app/build/outputs/
     expire_in: 1 week
 
-# --- Стадия deploy: сюда позже добавите публикацию ---
-# Пример (раскомментируйте, когда будете готовы):
-#
-# deployToPlay:
-#   stage: deploy
-#   needs: [lint, test, assemble]
-#   script:
-#     - echo "=== [Deploy] Публикация в Google Play ==="
-#     - ./gradlew bundle${VARIANT}
-#     # ... fastlane supply или встроенная интеграция GitLab ...
-#   rules:
-#     - if: $CI_COMMIT_BRANCH == "master"
+publish_github:
+  stage: deploy
+  image: alpine:latest
+  needs:
+    - job: assemble
+      artifacts: true
+  rules:
+    # Только ручной запуск (Web UI) и только при наличии тега
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
+      when: manual
+    - when: never
+  before_script:
+    - apk add --no-cache github-cli
+  script:
+    - echo "=== [GitHub] Публикация релиза $APP_VERSION ==="
+    - APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+    - AAB_PATH=$(find app/build/outputs/bundle -name "*.aab" | head -n 1)
+    - echo "Найден APK $APK_PATH"
+    - echo "Найден AAB $AAB_PATH"
+    - |
+      gh release view "$APP_VERSION" --repo "Viktrosen/Tradebot_android" >/dev/null 2>&1 \
+        && gh release upload "$APP_VERSION" "$APK_PATH" "$AAB_PATH" --repo "Viktrosen/Tradebot_android" --clobber \
+        || gh release create "$APP_VERSION" --repo "Viktrosen/Tradebot_android" --title "Release $APP_VERSION" --notes "Автоматический релиз из GitLab CI" "$APK_PATH" "$AAB_PATH"
+  variables:
+    GH_TOKEN: $GITHUB_TOKEN
+
+create_gitlab_release:
+  stage: deploy
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  needs:
+    - job: assemble
+      artifacts: true
+  rules:
+    # Только ручной запуск (Web UI) и только при наличии тега
+    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
+      when: manual
+    - when: never
+  script:
+    - echo "=== [Release] Создаём релиз для версии $APP_VERSION ==="
+    - APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+    - AAB_PATH=$(find app/build/outputs/bundle -name "*.aab" | head -n 1)
+    - echo "Найден APK $APK_PATH"
+    - echo "Найден AAB $AAB_PATH"
+  release:
+    tag_name: '$APP_VERSION'
+    name: 'Release $APP_VERSION'
+    description: 'Автоматический релиз из GitLab CI'
+    assets:
+      links:
+        - name: 'Application APK'
+          url: '${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/${APK_PATH}?job=assemble'
+        - name: 'Application AAB'
+          url: '${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/${AAB_PATH}?job=assemble'
