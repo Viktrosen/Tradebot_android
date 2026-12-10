@@ -46,6 +46,32 @@ before_script:
   - echo "Строки keystore.properties без значений:"
   - sed 's/=.*/=***/' app/config/keystore.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
 
+  # 6. Проверка BOM и реального чтения через Java Properties
+  - echo "=== [Подготовка] Проверка BOM в keystore.properties ==="
+  - echo "Первые 16 байт (hex):"
+  - head -c 16 app/config/keystore.properties | od -An -tx1
+  - echo "Если вывод начинается с 'ef bb bf' — в файле есть BOM (UTF-8 with BOM)."
+  - echo "BOM ломает имя первого ключа, и getProperty() возвращает null."
+
+  - echo "=== [Подготовка] Проверка чтения через Java Properties ==="
+  - |
+    cat > /tmp/CheckProperties.java <<'EOF'
+    import java.io.FileInputStream;
+    import java.util.Properties;
+    public class CheckProperties {
+        public static void main(String[] args) throws Exception {
+            Properties p = new Properties();
+            p.load(new FileInputStream("app/config/keystore.properties"));
+            System.out.println("storeFile = " + (p.getProperty("storeFile") == null ? "NULL" : "OK"));
+            System.out.println("storePassword = " + (p.getProperty("storePassword") == null ? "NULL" : "OK"));
+            System.out.println("keyAlias = " + (p.getProperty("keyAlias") == null ? "NULL" : "OK"));
+            System.out.println("keyPassword = " + (p.getProperty("keyPassword") == null ? "NULL" : "OK"));
+        }
+    }
+    EOF
+  - javac /tmp/CheckProperties.java
+  - java -cp /tmp CheckProperties
+
   - echo "=== [Подготовка] Окружение готово ==="
 
 lintDebug:
