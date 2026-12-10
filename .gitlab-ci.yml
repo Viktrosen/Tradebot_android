@@ -58,7 +58,7 @@ before_script:
   # 4. Капитализация переменных для имён Gradle-задач (dev → Dev, debug → Debug)
   - FLAVOR_CAP="${FLAVOR^}"
   - BUILD_TYPE_CAP="${BUILD_TYPE^}"
-  - echo "Выбран flavor: $FLAVOR ($${FLAVOR_CAP}), build type: $BUILD_TYPE ($${BUILD_TYPE_CAP})"
+  - echo "Выбран flavor: $FLAVOR ($FLAVOR_CAP), build type: $BUILD_TYPE ($BUILD_TYPE_CAP)"
 
   - echo "=== [Подготовка] Окружение готово ==="
 
