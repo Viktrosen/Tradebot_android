@@ -157,6 +157,10 @@ class AppModulePlugin : Plugin<Project> {
     }
 
     private fun getMapApiKey(project: Project): String {
+        val envKey = System.getenv("MAPKIT_API_KEY")
+        if (!envKey.isNullOrBlank()) {
+            return envKey
+        }
         val secretFileName = "${project.projectDir.absolutePath}/secrets.properties"
         val secretProperties = Properties().apply {
             load(FileInputStream(project.file(secretFileName)))
