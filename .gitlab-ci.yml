@@ -1,0 +1,53 @@
+# Android CI/CD pipeline для GitLab
+# Основано на официальном шаблоне GitLab, но с использованием готового Docker-образа
+# и добавленными echo-сообщениями для наглядности логов.
+
+image: fabernovel/android:api-33-v1.7.0
+
+stages:
+  - build
+  - test
+
+before_script:
+  - echo "=== [Подготовка] Начинаем настройку окружения ==="
+  - echo "=== [Подготовка] Даём права на выполнение gradlew ==="
+  - chmod +x ./gradlew
+  - echo "=== [Подготовка] Окружение готово ==="
+
+lintDebug:
+  interruptible: true
+  stage: build
+  script:
+    - echo "=== [Lint] Запускаем статический анализ кода (lintDebug) ==="
+    - ./gradlew -Pci --console=plain :app:lintDebug -PbuildDir=lint
+    - echo "=== [Lint] Анализ завершён, отчёты будут сохранены как артефакты ==="
+  artifacts:
+    paths:
+      - app/lint/reports/lint-results-debug.html
+    expose_as: "lint-report"
+    when: always
+
+assembleDebug:
+  interruptible: true
+  stage: build
+  script:
+    # 1. Восстановить google-services.json (из переменной Base64)
+    - echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+    
+    # 2. Восстановить secrets.properties (из текстовой переменной)
+    - echo "$SECRETS_PROPERTIES" > secrets.properties
+    
+    # 3. Выполнить сборку
+    - ./gradlew assembleDebug
+  artifacts:
+    paths:
+      - app/build/outputs/
+
+debugTests:
+  needs: [lintDebug, assembleDebug]
+  interruptible: true
+  stage: test
+  script:
+    - echo "=== [Тесты] Запускаем unit-тесты (testDebug) ==="
+    - ./gradlew -Pci --console=plain :app:testDebug
+    - echo "=== [Тесты] Все тесты пройдены успешно ==="
