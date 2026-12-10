@@ -1,6 +1,6 @@
 # Android CI/CD pipeline для GitLab
-# Стадии: test (lint, test параллельно) → build (assemble) → deploy (публикация, вручную)
-# VARIANT выбирается из выпадающего списка при ручном запуске.
+# Стадии: test (lint, test параллельно) → build (assemble) → deploy (публикация)
+# Публикация запускается автоматически при наличии тега.
 
 image: fabernovel/android:api-33-v1.7.0
 
@@ -80,9 +80,8 @@ assemble:
   stage: build
   interruptible: true
   rules:
-    # Только ручной запуск (Web UI) и только при наличии тега
-    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
-      when: manual
+    # Запускается автоматически только при наличии тега
+    - if: $CI_COMMIT_TAG
     - when: never
   script:
     - echo "=== [Сборка] Собираем APK (assemble${VARIANT}) ==="
@@ -102,9 +101,8 @@ publish_github:
     - job: assemble
       artifacts: true
   rules:
-    # Только ручной запуск (Web UI) и только при наличии тега
-    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
-      when: manual
+    # Запускается автоматически только при наличии тега
+    - if: $CI_COMMIT_TAG
     - when: never
   before_script:
     - apk add --no-cache github-cli
@@ -128,10 +126,14 @@ create_gitlab_release:
     - job: assemble
       artifacts: true
   rules:
-    # Только ручной запуск (Web UI) и только при наличии тега
-    - if: $CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_TAG
-      when: manual
+    # Запускается автоматически только при наличии тега
+    - if: $CI_COMMIT_TAG
     - when: never
+  before_script:
+    - apk add --no-cache wget
+    # glab уже установлен в образе
+    - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
+    - glab securefile download --all --output-dir app/config/
   script:
     - echo "=== [Release] Создаём релиз для версии $APP_VERSION ==="
     - APK_PATH=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
@@ -139,8 +141,8 @@ create_gitlab_release:
     - echo "Найден APK $APK_PATH"
     - echo "Найден AAB $AAB_PATH"
   release:
-    tag_name: '$APP_VERSION'
-    name: 'Release $APP_VERSION'
+    tag_name: '$CI_COMMIT_TAG'
+    name: 'Release $CI_COMMIT_TAG'
     description: 'Автоматический релиз из GitLab CI'
     assets:
       links:
