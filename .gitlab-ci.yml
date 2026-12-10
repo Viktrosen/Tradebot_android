@@ -1,5 +1,5 @@
 # Android CI/CD pipeline для GitLab
-# Стадии: build (lint, test, assemble параллельно) → deploy (публикация, когда добавите)
+# Стадии: test (lint, test параллельно) → build (assemble) → deploy (публикация, когда добавите)
 # FLAVOR и BUILD_TYPE выбираются из выпадающего списка при ручном запуске.
 
 image: fabernovel/android:api-33-v1.7.0
@@ -56,8 +56,8 @@ before_script:
   - glab securefile download --all --output-dir app/config/
 
   # 4. Капитализация переменных для имён Gradle-задач (dev → Dev, debug → Debug)
-  - FLAVOR_CAP="$(echo ${FLAVOR} | sed 's/./\U&/')"
-  - BUILD_TYPE_CAP="$(echo ${BUILD_TYPE} | sed 's/./\U&/')"
+  - FLAVOR_CAP="${FLAVOR^}"
+  - BUILD_TYPE_CAP="${BUILD_TYPE^}"
   - echo "Выбран flavor: $FLAVOR (${FLAVOR_CAP}), build type: $BUILD_TYPE (${BUILD_TYPE_CAP})"
 
   - echo "=== [Подготовка] Окружение готово ==="
@@ -71,7 +71,7 @@ lint:
     - echo "=== [Lint] Анализ завершён ==="
   artifacts:
     paths:
-      - app/build/reports/lint-results-${FLAVOR}${BUILD_TYPE_CAP}.html
+      - app/build/reports/lint-results-*.html
     expose_as: "lint-report"
     when: always
 
