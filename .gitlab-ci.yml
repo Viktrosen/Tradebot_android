@@ -44,12 +44,12 @@ lintDebug:
   interruptible: true
   stage: build
   script:
-    - echo "=== [Lint] Запускаем статический анализ кода (lintDebug) ==="
-    - ./gradlew -Pci --console=plain :app:lintDebug -PbuildDir=lint
-    - echo "=== [Lint] Анализ завершён, отчёты будут сохранены как артефакты ==="
+    - echo "=== [Lint] Запускаем статический анализ кода (lintDevDebug) ==="
+    - ./gradlew -Pci --console=plain :app:lintDevDebug -PbuildDir=lint
+    - echo "=== [Lint] Анализ завершён ==="
   artifacts:
     paths:
-      - app/lint/reports/lint-results-debug.html
+      - app/build/reports/lint-results-devDebug.html   # уточните путь после первого запуска
     expose_as: "lint-report"
     when: always
 
