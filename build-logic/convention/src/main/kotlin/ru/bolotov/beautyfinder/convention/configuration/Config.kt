@@ -22,7 +22,7 @@ object Config {
     val versionName: String
         get() {
             val major = "1"
-            val minor = "1"
+            val minor = "2"
             val patch = "0"
 
             return "$major.$minor.$patch"
