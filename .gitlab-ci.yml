@@ -1,12 +1,21 @@
 # Android CI/CD pipeline для GitLab
-# Основано на официальном шаблоне GitLab, но с использованием готового Docker-образа
-# и добавленными echo-сообщениями для наглядности логов.
+# Стадии: build (lint, test, assemble параллельно) → deploy (публикация, когда добавите)
+# Кеш Gradle ускоряет повторные сборки.
 
 image: fabernovel/android:api-33-v1.7.0
 
 stages:
   - build
-  - test
+  - deploy
+
+# Кеш Gradle: wrapper + зависимости. Ключ — по ветке, чтобы кеш переиспользовался.
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .gradle/wrapper
+    - .gradle/caches
+    - ~/.gradle/wrapper
+    - ~/.gradle/caches
 
 before_script:
   - echo "=== [Подготовка] Начинаем настройку окружения ==="
@@ -30,32 +39,40 @@ before_script:
   - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
   - glab securefile download --all --output-dir app/config/
 
-  # 4. Краткая проверка (без вывода секретов)
-  - echo "=== [Подготовка] Проверка файлов ==="
-  - echo "secrets.properties:"
-  - wc -c app/secrets.properties
-  - grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "КЛЮЧ НЕ НАЙДЕН"
-  - echo "app/config/:"
-  - ls -l app/config/ || echo "ПАПКА ПУСТА"
-
   - echo "=== [Подготовка] Окружение готово ==="
 
-lintDebug:
-  interruptible: true
+# --- Стадия build: три независимые задачи, выполняются параллельно ---
+
+lintDevDebug:
   stage: build
+  interruptible: true
   script:
     - echo "=== [Lint] Запускаем статический анализ кода (lintDevDebug) ==="
     - ./gradlew -Pci --console=plain :app:lintDevDebug -PbuildDir=lint
     - echo "=== [Lint] Анализ завершён ==="
   artifacts:
     paths:
-      - app/build/reports/lint-results-devDebug.html   # уточните путь после первого запуска
+      - app/build/reports/lint-results-devDebug.html
     expose_as: "lint-report"
     when: always
 
-assembleDebug:
-  interruptible: true
+testDevDebugUnitTest:
   stage: build
+  interruptible: true
+  script:
+    - echo "=== [Тесты] Запускаем unit-тесты (testDevDebugUnitTest) ==="
+    - ./gradlew -Pci --console=plain :app:testDevDebugUnitTest
+    - echo "=== [Тесты] Все тесты пройдены успешно ==="
+  artifacts:
+    when: always
+    paths:
+      - app/build/reports/tests/
+    expire_in: 1 week
+
+assembleDebug:
+  stage: build
+  needs: [lintDevDebug, testDevDebugUnitTest]
+  interruptible: true
   script:
     - echo "=== [Сборка] Собираем Debug APK (assembleDebug) ==="
     - ./gradlew assembleDebug
@@ -63,12 +80,17 @@ assembleDebug:
   artifacts:
     paths:
       - app/build/outputs/
+    expire_in: 1 week
 
-debugTests:
-  needs: [lintDebug, assembleDebug]
-  interruptible: true
-  stage: test
-  script:
-    - echo "=== [Тесты] Запускаем unit-тесты (testDebug) ==="
-    - ./gradlew -Pci --console=plain :app:testDebug
-    - echo "=== [Тесты] Все тесты пройдены успешно ==="
+# --- Стадия deploy: сюда позже добавите публикацию ---
+# Пример (раскомментируйте, когда будете готовы):
+#
+# deployToPlay:
+#   stage: deploy
+#   needs: [lintDevDebug, testDevDebugUnitTest, assembleDebug]
+#   script:
+#     - echo "=== [Deploy] Публикация в Google Play ==="
+#     - ./gradlew bundleRelease
+#     # ... fastlane supply или встроенная интеграция GitLab ...
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == "master"
