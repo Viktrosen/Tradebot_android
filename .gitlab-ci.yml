@@ -17,9 +17,9 @@ before_script:
   - echo "=== [Подготовка] Восстанавливаем google-services.json ==="
   - echo "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
 
-  # 2. Восстановить secrets.properties (из текстовой переменной)
+  # 2. Восстановить secrets.properties (переменная типа File — копируем файл)
   - echo "=== [Подготовка] Восстанавливаем secrets.properties ==="
-  - echo "$SECRETS_PROPERTIES" > app/secrets.properties
+  - cp "$SECRETS_PROPERTIES" app/secrets.properties
 
   # 3. Скачать Secure Files (keystore.properties и beautyfinder.keystore) в app/config/
   - echo "=== [Подготовка] Скачиваем Secure Files в app/config/ ==="
@@ -30,63 +30,13 @@ before_script:
   - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
   - glab securefile download --all --output-dir app/config/
 
-  # 4. Диагностика secrets.properties (без вывода секретов)
-  - echo "=== [Подготовка] Диагностика secrets.properties ==="
-  - echo "Размер файла:"
+  # 4. Краткая проверка (без вывода секретов)
+  - echo "=== [Подготовка] Проверка файлов ==="
+  - echo "secrets.properties:"
   - wc -c app/secrets.properties
-  - echo "Содержит ли ключ MAPKIT_API_KEY:"
-  - grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "НЕ НАЙДЕН"
-  - echo "Дамп secrets.properties (значения замаскированы):"
-  - sed 's/=.*/=***/' app/secrets.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
-  - echo "Первые 16 байт (hex):"
-  - head -c 16 app/secrets.properties | od -An -tx1
-
-  # 5. Проверка чтения secrets.properties через Java Properties (как это делает плагин)
-  - echo "=== [Подготовка] Проверка чтения secrets.properties через Java Properties ==="
-  - |
-    cat > /tmp/CheckSecrets.java <<'EOF'
-    import java.io.FileInputStream;
-    import java.util.Properties;
-    public class CheckSecrets {
-        public static void main(String[] args) throws Exception {
-            Properties p = new Properties();
-            p.load(new FileInputStream("app/secrets.properties"));
-            System.out.println("MAPKIT_API_KEY = " + (p.getProperty("MAPKIT_API_KEY") == null ? "NULL" : "OK"));
-            System.out.println("Все ключи: " + p.stringPropertyNames());
-        }
-    }
-    EOF
-  - javac /tmp/CheckSecrets.java
-  - java -cp /tmp CheckSecrets
-
-  # 6. Диагностика Secure Files (только имена, без значений)
-  - echo "=== [Подготовка] Диагностика Secure Files ==="
-  - echo "Файлы в app/config/:"
+  - grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "КЛЮЧ НЕ НАЙДЕН"
+  - echo "app/config/:"
   - ls -l app/config/ || echo "ПАПКА ПУСТА"
-  - echo "Имена ключей в keystore.properties:"
-  - grep -o '^[^=]*' app/config/keystore.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
-  - echo "Строки keystore.properties без значений:"
-  - sed 's/=.*/=***/' app/config/keystore.properties || echo "НЕ УДАЛОСЬ ПРОЧИТАТЬ"
-
-  # 7. Проверка чтения keystore.properties через Java Properties
-  - echo "=== [Подготовка] Проверка чтения keystore.properties через Java Properties ==="
-  - |
-    cat > /tmp/CheckProperties.java <<'EOF'
-    import java.io.FileInputStream;
-    import java.util.Properties;
-    public class CheckProperties {
-        public static void main(String[] args) throws Exception {
-            Properties p = new Properties();
-            p.load(new FileInputStream("app/config/keystore.properties"));
-            System.out.println("storeFile = " + (p.getProperty("storeFile") == null ? "NULL" : "OK"));
-            System.out.println("storePassword = " + (p.getProperty("storePassword") == null ? "NULL" : "OK"));
-            System.out.println("keyAlias = " + (p.getProperty("keyAlias") == null ? "NULL" : "OK"));
-            System.out.println("keyPassword = " + (p.getProperty("keyPassword") == null ? "NULL" : "OK"));
-        }
-    }
-    EOF
-  - javac /tmp/CheckProperties.java
-  - java -cp /tmp CheckProperties
 
   - echo "=== [Подготовка] Окружение готово ==="
 
