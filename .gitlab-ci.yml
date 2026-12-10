@@ -64,7 +64,6 @@ lint:
   artifacts:
     paths:
       - app/build/reports/lint-results-*.html
-    expose_as: "lint-report"
     when: always
 
 test:
