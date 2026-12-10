@@ -21,12 +21,25 @@ before_script:
   - echo "=== [Подготовка] Восстанавливаем secrets.properties ==="
   - echo "$SECRETS_PROPERTIES" > app/secrets.properties
 
-  # 3. Диагностика (без вывода секретов)
+  # 3. Скачать Secure Files (keystore.properties и beautyfinder.keystore) в app/config/
+  - echo "=== [Подготовка] Скачиваем Secure Files в app/config/ ==="
+  - mkdir -p app/config
+  - apt update -y && apt install -y wget
+  - wget -q https://gitlab.com/gitlab-org/cli/-/releases/v1.74.0/downloads/glab_1.74.0_linux_amd64.deb
+  - apt install -y ./glab_1.74.0_linux_amd64.deb
+  - glab auth login --hostname $CI_SERVER_FQDN --job-token $CI_JOB_TOKEN
+  - glab securefile download --all --output-dir app/config/
+
+  # 4. Диагностика (без вывода секретов)
   - echo "=== [Подготовка] Диагностика secrets.properties ==="
   - echo "Размер файла:"
   - wc -c app/secrets.properties
   - echo "Содержит ли ключ MAPKIT_API_KEY:"
   - grep -c "MAPKIT_API_KEY" app/secrets.properties || echo "НЕ НАЙДЕН"
+
+  - echo "=== [Подготовка] Диагностика Secure Files ==="
+  - echo "Файлы в app/config/:"
+  - ls -l app/config/ || echo "ПАПКА ПУСТА"
 
   - echo "=== [Подготовка] Окружение готово ==="
 
